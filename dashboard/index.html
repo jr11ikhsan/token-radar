@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by an auditable value range</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Token Radar</h1>
+    <p class="sub">Pre-token protocols, ranked by what a token would be worth if the protocol&rsquo;s record stayed as it is. Every row shows a <strong>range</strong>, not a point — because the data earns a range, not false precision.</p>
+    <p class="meta" id="meta">Loading the snapshot&hellip;</p>
+  </div>
+  <div class="stamp" id="stamp">RADAR-RANGE-2</div>
+</header>
+
+<section class="panel" id="howto">
+  <h2>How to read this radar — three layers, checkable in 30 seconds</h2>
+  <ol class="layers">
+    <li><strong>1. No-token evidence.</strong> Each row states what the snapshot records: no CoinGecko id, no symbol, no market cap, as of the snapshot date, and how long the protocol has been tracked. Wrapped, staked and bridged products of a token that already trades are <strong>set aside, not ranked</strong> — WBTC is Bitcoin on Ethereum, and ranking it as a launch would be the board&rsquo;s own error. The count and examples sit under the board.</li>
+    <li><strong>2. A valuation range.</strong> The point comes from a log-log regression on the snapshot&rsquo;s own live-token protocols (ln market cap on ln TVL), adjusted by category, seven-day growth and age. The band is the point times exp(&plusmn;q80), where q80 is the 80th percentile of the absolute leave-one-out residuals: refit the regression leaving each comparable out and predict the one left out. The fit is loose (R&sup2; near 0.19), so the band is wide — honestly wide.</li>
+    <li><strong>3. Farm feasibility.</strong> A score from observable fields only (age, growth, chains, size, category actionability), plus six written steps per protocol: the action for its category, the capital its TVL band asks for, the hold its age asks for, and a cost and a time on every step.</li>
+  </ol>
+  <p class="warn">This radar does not predict whether or when a token is issued. An implied value is this entry&rsquo;s own claim, never the market&rsquo;s. A protocol on this board may still have a token its record does not carry.</p>
+</section>
+
+<section class="panel controls" aria-label="Board controls">
+  <label>Search <input id="q" type="search" placeholder="name, slug or category" autocomplete="off"></label>
+  <label>Category <select id="cat"><option value="all">All categories</option></select></label>
+  <label class="check"><input id="watchonly" type="checkbox"> Watchlist only (40)</label>
+  <label>Min farm score
+    <select id="minscore">
+      <option value="0">Any</option>
+      <option value="50">50+</option>
+      <option value="60">60+</option>
+      <option value="70">70+</option>
+      <option value="80">80+</option>
+    </select>
+  </label>
+  <label>Sort by
+    <select id="sort">
+      <option value="value">Implied value (rank)</option>
+      <option value="tvl">TVL</option>
+      <option value="farm">Farm score</option>
+      <option value="growth">7-day growth</option>
+      <option value="age">Age</option>
+    </select>
+  </label>
+</section>
+
+<p class="counts" id="counts"></p>
+<p class="counts" id="excluded"></p>
+
+<section class="panel" id="board-panel">
+  <h2 id="board-title">The board</h2>
+  <div class="tablewrap">
+  <table id="board">
+    <thead>
+      <tr>
+        <th class="num">Rank</th>
+        <th>Protocol</th>
+        <th>Category</th>
+        <th>Chains</th>
+        <th class="num">TVL</th>
+        <th class="num">7d</th>
+        <th class="num">Age</th>
+        <th class="num">Implied value (range)</th>
+        <th class="num">Farm</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  </div>
+  <p class="hint">Click a row for the full detail: evidence, valuation range, and farm plan. Rank is by the point value; the range is the honest part.</p>
+</section>
+
+<section class="panel" id="detail" aria-live="polite">
+  <h2>Protocol detail</h2>
+  <div id="detail-body"><p class="muted">Select a row above.</p></div>
+</section>
+
+<section class="panel" id="sandbox">
+  <h2>Model sandbox — change the weights, watch the board move</h2>
+  <p class="muted">The sandbox only changes this display. The board above is the submitted one; the sandbox recomputes each row&rsquo;s point from its stored base, growth and age, so you can audit how much the weights matter.</p>
+  <div class="sliders">
+    <label>Growth exponent <span id="gexp-val">0.50</span><br>
+      <input id="gexp" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+    <label>Maturity floor <span id="mfloor-val">0.70</span><br>
+      <input id="mfloor" type="range" min="0.5" max="0.9" step="0.05" value="0.7"></label>
+  </div>
+  <p class="muted" id="sandbox-note">Sandbox off: showing the submitted board.</p>
+</section>
+
+<section class="panel" id="method">
+  <h2>Methodology — the whole model, in one place</h2>
+  <p>Comparables: every protocol in the snapshot that records a token with a market cap above zero and a TVL above zero. Fit: ordinary least squares of ln(market cap) on ln(TVL). Category factor: the category&rsquo;s median market-cap-per-TVL divided by the global median, shrunk halfway toward 1 in log space, clamped to [0.5, 2]; a category with fewer than 3 comparables gets 1.</p>
+  <pre class="formula">base        = exp(a + b * ln(TVL)) * category_factor
+growth      = (1 + clamp(change_7d, -50, +100) / 100) ^ 0.5
+maturity    = 0.70 + 0.30 * min(age_days, 1095) / 1095   (unknown age: 365)
+point       = max(1, round(base * growth * maturity))
+low / high  = point / exp(q80)  ..  point * exp(q80)   (q80 = 80th pct of |LOO residuals|)</pre>
+  <p id="fitline" class="fitline"></p>
+  <p>Farm score (0–100): 30% age + 25% growth + 15% chains + 15% size + 15% category actionability. Capital bands: TVL &ge; $1B &rarr; $250; &ge; $100M &rarr; $150; &ge; $10M &rarr; $100; else $50. Hold: age &lt; 180 days &rarr; 90 days; &lt; 365 &rarr; 60; else 30; unknown age &rarr; 45.</p>
+  <h3>What we do not know</h3>
+  <table class="unknowns">
+    <thead><tr><th>Unknown</th><th>Why it matters</th><th>What this radar does instead</th></tr></thead>
+    <tbody>
+      <tr><td>Whether a protocol will ever issue a token</td><td>The whole thesis can be zero</td><td>Ranks by value <em>if</em> it issues one; never predicts issuance</td></tr>
+      <tr><td>Whether a protocol already has a token its record misses</td><td>A ranked row could be a live token</td><td>States only what the record shows; flags wrapped/staked names</td></tr>
+      <tr><td>Whether a points or airdrop program exists</td><td>Farming without a program earns nothing</td><td>Scores feasibility from the record, not from rumours</td></tr>
+      <tr><td>What an airdrop would actually pay</td><td>Value and payout are different things</td><td>Shows a range from market comparables, with the band visible</td></tr>
+      <tr><td>Future TVL and growth</td><td>The snapshot is one day (2026-11-14)</td><td>Uses only that day&rsquo;s figures; growth is 7 days, nothing more</td></tr>
+      <tr><td>Chain and gas costs at farm time</td><td>Costs move with the market</td><td>Steps state approximate costs; the reader checks the live fee</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="panel" id="live">
+  <h2>Already trading — the market&rsquo;s own values, not the model&rsquo;s</h2>
+  <p class="muted">The 24 largest live-token protocols by market cap. They are the comparables the range is built from, set aside here so the board never mixes a market price with a model claim.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">7d</th></tr></thead>
+    <tbody id="live-rows"></tbody>
+  </table>
+  </div>
+</section>
+
+<footer>
+  <p>Token Radar &middot; model <span id="modelver">radar-range-2</span> &middot; snapshot 2026-11-14 &middot; built from the snapshot&rsquo;s own figures only; no protocol name is special-cased.</p>
+</footer>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
