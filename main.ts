@@ -90,6 +90,7 @@ const top = board[0]!;
 const band = Math.exp(radar.fit.loo_q80_log);
 process.stdout.write(
   `token radar: ${snapshot.protocols.length} protocols, ${snapshot.watchlist.length} on the watchlist, ${board.length} rows scored (${radar.early_size} early, ${radar.live_size} live set aside)\n` +
+    `token radar: set aside ${radar.excluded.total} pre-token protocols (${radar.excluded.wrapped} wrapped, ${radar.excluded.versioned} versioned, ${radar.excluded.exchange} exchanges): their token already trades\n` +
     `token radar: comparables ${radar.fit.comparables}, ln(mcap) = ${radar.fit.intercept} + ${radar.fit.slope} ln(tvl), R2 ${radar.fit.r2}, LOO band x${band.toFixed(2)}\n` +
     `token radar: rank 1 ${top.slug} $${top.implied_value_usd} (range $${top.value_low_usd}-$${top.value_high_usd}), rank ${board.length} $${board[board.length - 1]!.implied_value_usd}\n` +
     `token radar: wrote ${join(out, 'board.json')}, ${join(out, 'data.js')}, ${join(out, 'dashboard')} (${dash.length} files), ${join(out, 'screenshots')} (${shots.length} images) and ${join(out, 'dossier.json')}\n`,
